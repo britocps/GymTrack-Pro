@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>GymTrack Pro - Planilha e Indicação de Treino</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding-bottom: 90px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tab-active {
+            background-color: #10b981;
+            color: #0f172a;
+            font-weight: 700;
+        }
+        .card-glass {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 font-bold text-lg shadow-lg shadow-emerald-500/20">
+                <i class="fa-solid fa-dumbbell"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg leading-tight tracking-tight text-white">GymTrack <span class="text-emerald-400">Pro</span></h1>
+                <p class="text-[11px] text-slate-400">Ficha &amp; Indicações de Treino</p>
+            </div>
+        </div>
+        <button onclick="resetData()" title="Restaurar ficha padrão" class="text-xs text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg border border-slate-800 hover:border-rose-500/40 transition">
+            <i class="fa-solid fa-rotate-left mr-1"></i>Resetar
+        </button>
+    </header>
+
+    <!-- Main Navigation -->
+    <nav class="px-4 pt-3 pb-1">
+        <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <button id="nav-planilha" onclick="switchView('planilha')" class="py-2 rounded-lg text-sm transition tab-active flex items-center justify-center gap-2">
+                <i class="fa-solid fa-table-list"></i> Minha Planilha
+            </button>
+            <button id="nav-indicacoes" onclick="switchView('indicacoes')" class="py-2 rounded-lg text-sm text-slate-400 hover:text-white transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-lightbulb"></i> Indicações
+            </button>
+        </div>
+    </nav>
+
+    <!-- VIEW: PLANILHA -->
+    <main id="view-planilha" class="flex-1 px-4 py-3 space-y-4">
+        <!-- Day Selector -->
+        <div class="flex items-center justify-between gap-2 overflow-x-auto pb-1">
+            <div id="day-tabs" class="flex gap-2"></div>
+            <button onclick="addNewDay()" class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-semibold border border-slate-700 transition">
+                + Ficha
+            </button>
+        </div>
+
+        <!-- Day Title & Summary -->
+        <div class="card-glass rounded-2xl p-4 flex items-center justify-between">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h2 id="current-day-title" class="text-lg font-bold text-white">Treino A</h2>
+                    <button onclick="editDayName()" class="text-slate-400 hover:text-emerald-400 text-xs">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                </div>
+                <p id="current-day-subtitle" class="text-xs text-slate-400 mt-0.5">Peito, Ombros e Tríceps</p>
+            </div>
+            <div class="text-right">
+                <span id="day-progress-text" class="text-sm font-bold text-emerald-400">0/0</span>
+                <p class="text-[11px] text-slate-400">concluídos</p>
+            </div>
+        </div>
+
+        <!-- Exercise List -->
+        <div id="exercise-list" class="space-y-3"></div>
+
+        <!-- Add Custom Exercise Button -->
+        <button onclick="openCustomModal()" class="w-full py-3 rounded-xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 text-slate-400 hover:text-emerald-400 text-sm font-semibold transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-plus"></i> Adicionar Exercício Manualmente
+        </button>
+    </main>
+
+    <!-- VIEW: INDICAÇÕES -->
+    <section id="view-indicacoes" class="hidden flex-1 px-4 py-3 space-y-4">
+        <div class="card-glass rounded-2xl p-4">
+            <h2 class="text-base font-bold text-white mb-1">Biblioteca de Indicações</h2>
+            <p class="text-xs text-slate-400">Escolha o grupo muscular, veja dicas de execução e adicione direto na sua planilha.</p>
+            
+            <!-- Muscle Filter -->
+            <div id="muscle-filters" class="flex gap-2 overflow-x-auto pt-3 pb-1"></div>
+        </div>
+
+        <div id="recommendations-list" class="space-y-3"></div>
+    </section>
+
+    <!-- Fixed Bottom Rest Timer -->
+    <footer class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-4 py-2.5">
+        <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-emerald-400">
+                    <i class="fa-solid fa-stopwatch"></i>
+                </div>
+                <div>
+                    <div id="timer-display" class="font-mono text-lg font-bold text-white leading-none">01:30</div>
+                    <span id="timer-status" class="text-[10px] text-slate-400 uppercase tracking-wider">Descanso</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button onclick="startTimer(60)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">60s</button>
+                <button onclick="startTimer(90)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">90s</button>
+                <button onclick="startTimer(120)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">2m</button>
+                <button id="timer-toggle-btn" onclick="toggleTimer()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold">
+                    <i class="fa-solid fa-play"></i>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal: Custom Exercise -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base text-white">Novo Exercício</h3>
+                <button onclick="closeCustomModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Nome do Exercício</label>
+                    <input id="custom-name" type="text" placeholder="Ex: Supino Inclinado com Halteres" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Séries</label>
+                        <input id="custom-sets" type="number" value="4" min="1" max="10" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white text-center">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Repetições</label>
+                        <input id="custom-reps" type="text" value="10-12" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white text-center">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Carga (kg)</label>
+                        <input id="custom-weight" type="number" value="15" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white text-center">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Observação / Dica</label>
+                    <input id="custom-tip" type="text" placeholder="Ex: Controlar a descida por 3 segundos" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+            <button onclick="saveCustomExercise()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+                Adicionar à Ficha
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_WORKOUTS = [
+            {
+                id: 'treino-a',
+                name: 'Treino A',
+                subtitle: 'Peito, Ombros e Tríceps',
+                exercises: [
+                    { id: 1, name: 'Supino Reto com Barra', sets: 4, reps: '8-12', weight: 20, tip: 'Mantenha as escápulas retraídas e os pés firmes no chão.', completedSets: [false, false, false, false] },
+                    { id: 2, name: 'Supino Inclinado com Halteres', sets: 3, reps: '10-12', weight: 14, tip: 'Banco a 30° ou 45°. Evite bater os halteres no topo.', completedSets: [false, false, false] },
+                    { id: 3, name: 'Desenvolvimento com Halteres', sets: 3, reps: '10-12', weight: 10, tip: 'Não arqueie a lombar; contraia o abdômen durante a subida.', completedSets: [false, false, false] },
+                    { id: 4, name: 'Elevação Lateral', sets: 4, reps: '12-15', weight: 6, tip: 'Suba os cotovelos até a linha dos ombros sem balançar o tronco.', completedSets: [false, false, false, false] },
+                    { id: 5, name: 'Tríceps Pulley (Corda)', sets: 3, reps: '12-15', weight: 15, tip: 'Mantenha os cotovelos colados ao corpo e abra a corda no final.', completedSets: [false, false, false] }
+                ]
+            },
+            {
+                id: 'treino-b',
+                name: 'Treino B',
+                subtitle: 'Costas, Bíceps e Abdômen',
+                exercises: [
+                    { id: 6, name: 'Puxada Frontal Aberta', sets: 4, reps: '10-12', weight: 35, tip: 'Puxe a barra em direção ao peito superior, fechando as escápulas.', completedSets: [false, false, false, false] },
+                    { id: 7, name: 'Remada Curvada ou Baixa', sets: 4, reps: '10-12', weight: 30, tip: 'Coluna neutra e peito aberto. Puxe com os cotovelos para trás.', completedSets: [false, false, false, false] },
+                    { id: 8, name: 'Crucifixo Inverso na Máquina', sets: 3, reps: '12-15', weight: 15, tip: 'Foco na parte posterior dos ombros sem jogar o tronco.', completedSets: [false, false, false] },
+                    { id: 9, name: 'Rosca Direta com Barra W', sets: 3, reps: '10-12', weight: 10, tip: 'Evite mover os cotovelos para frente na subida.', completedSets: [false, false, false] },
+                    { id: 10, name: 'Prancha Abdominal', sets: 3, reps: '45s', weight: 0, tip: 'Mantenha glúteos e abdômen contraídos, alinhando quadril e ombros.', completedSets: [false, false, false] }
+                ]
+            },
+            {
+                id: 'treino-c',
+                name: 'Treino C',
+                subtitle: 'Pernas Completas e Panturrilha',
+                exercises: [
+                    { id: 11, name: 'Cadeira Extensora', sets: 4, reps: '12-15', weight: 30, tip: 'Segure 1 segundo no topo da contração e desça controlado.', completedSets: [false, false, false, false] },
+                    { id: 12, name: 'Agachamento Hack ou Livre', sets: 4, reps: '8-12', weight: 40, tip: 'Joelhos alinhados com a ponta dos pés; desça até pelo menos 90°.', completedSets: [false, false, false, false] },
+                    { id: 13, name: 'Leg Press 45°', sets: 4, reps: '10-12', weight: 80, tip: 'Não trave totalmente os joelhos na extensão; lombar apoiada.', completedSets: [false, false, false, false] },
+                    { id: 14, name: 'Mesa ou Cadeira Flexora', sets: 4, reps: '10-12', weight: 25, tip: 'Evite levantar o quadril do banco durante a flexão.', completedSets: [false, false, false, false] },
+                    { id: 15, name: 'Panturrilha Sentado ou em Pé', sets: 4, reps: '15-20', weight: 25, tip: 'Amplitude máxima: alongue bem embaixo e pause no topo.', completedSets: [false, false, false, false] }
+                ]
+            }
+        ];
+
+        const RECOMMENDATIONS = [
+            { muscle: 'Peito', name: 'Crucifixo na Máquina (Peck Deck)', sets: 3, reps: '12-15', weight: 20, level: 'Iniciante', tip: 'Mantenha uma leve flexão nos cotovelos e foque em aproximar os braços.' },
+            { muscle: 'Peito', name: 'Supino Reto com Halteres', sets: 4, reps: '8-12', weight: 16, level: 'Intermediário', tip: 'Permite maior amplitude que a barra e corrige assimetrias.' },
+            { muscle: 'Costas', name: 'Remada Unilateral (Serrote)', sets: 3, reps: '10-12', weight: 14, level: 'Iniciante', tip: 'Apoie bem a mão e o joelho no banco e puxe o halter em direção ao quadril.' },
+            { muscle: 'Costas', name: 'Pulldown com Corda', sets: 3, reps: '12-15', weight: 20, level: 'Intermediário', tip: 'Braços quase estendidos; excelente para ativar o latíssimo do dorso.' },
+            { muscle: 'Pernas', name: 'Elevação Pélvica (Hip Thrust)', sets: 4, reps: '10-12', weight: 30, level: 'Todos', tip: 'Queixo próximo ao peito e contração máxima dos glúteos no topo.' },
+            { muscle: 'Pernas', name: 'Afundo / Passada com Halteres', sets: 3, reps: '10 cada', weight: 10, level: 'Intermediário', tip: 'Dê um passo firme e desça o joelho de trás próximo ao chão.' },
+            { muscle: 'Ombros', name: 'Elevação Frontal com Anilha', sets: 3, reps: '12', weight: 10, level: 'Iniciante', tip: 'Suba até a altura dos olhos sem usar impulso da lombar.' },
+            { muscle: 'Ombros', name: 'Face Pull na Polia', sets: 3, reps: '15', weight: 15, level: 'Todos', tip: 'Puxe a corda em direção à testa abrindo os cotovelos; ótimo para postura.' },
+            { muscle: 'Braços', name: 'Rosca Martelo com Halteres', sets: 3, reps: '10-12', weight: 10, level: 'Iniciante', tip: 'Pegada neutra; trabalha bíceps, braquial e antebraço.' },
+            { muscle: 'Braços', name: 'Tríceps Testa com Barra W', sets: 3, reps: '10-12', weight: 10, level: 'Intermediário', tip: 'Mantenha os cotovelos apontados para o teto durante todo o movimento.' }
+        ];
+
+        let workouts = JSON.parse(localStorage.getItem('gymtrack_workouts')) || JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+        let activeDayIndex = 0;
+        let selectedMuscle = 'Todos';
+
+        // Timer variables
+        let timerSeconds = 90;
+        let timerInterval = null;
+        let isTimerRunning = false;
+
+        function saveState() {
+            localStorage.setItem('gymtrack_workouts', JSON.stringify(workouts));
+        }
+
+        function switchView(view) {
+            const planView = document.getElementById('view-planilha');
+            const indView = document.getElementById('view-indicacoes');
+            const navPlan = document.getElementById('nav-planilha');
+            const navInd = document.getElementById('nav-indicacoes');
+
+            if (view === 'planilha') {
+                planView.classList.remove('hidden');
+                indView.classList.add('hidden');
+                navPlan.classList.add('tab-active');
+                navPlan.classList.remove('text-slate-400');
+                navInd.classList.remove('tab-active');
+                navInd.classList.add('text-slate-400');
+                renderPlanilha();
+            } else {
+                planView.classList.add('hidden');
+                indView.classList.remove('hidden');
+                navInd.classList.add('tab-active');
+                navInd.classList.remove('text-slate-400');
+                navPlan.classList.remove('tab-active');
+                navPlan.classList.add('text-slate-400');
+                renderRecommendations();
+            }
+        }
+
+        function renderDayTabs() {
+            const container = document.getElementById('day-tabs');
+            container.innerHTML = workouts.map((w, idx) => `
+                <button onclick="selectDay(${idx})" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${idx === activeDayIndex ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+                    ${w.name}
+                </button>
+            `).join('');
+        }
+
+        function selectDay(idx) {
+            activeDayIndex = idx;
+            renderPlanilha();
+        }
+
+        function renderPlanilha() {
+            renderDayTabs();
+            const day = workouts[activeDayIndex];
+            if (!day) return;
+
+            document.getElementById('current-day-title').textContent = day.name;
+            document.getElementById('current-day-subtitle').textContent = day.subtitle || 'Ficha personalizada';
+
+            let totalSets = 0;
+            let doneSets = 0;
+            day.exercises.forEach(ex => {
+                totalSets += ex.completedSets.length;
+                doneSets += ex.completedSets.filter(Boolean).length;
+            });
+            document.getElementById('day-progress-text').textContent = `${doneSets}/${totalSets} séries`;
+
+            const list = document.getElementById('exercise-list');
+            if (day.exercises.length === 0) {
+                list.innerHTML = `<div class="text-center py-8 text-slate-500 text-sm">Nenhum exercício nesta ficha ainda. Adicione pela aba Indicações ou manualmente abaixo.</div>`;
+                return;
+            }
+
+            list.innerHTML = day.exercises.map((ex, exIdx) => {
+                const allDone = ex.completedSets.every(Boolean);
+                return `
+                <div class="card-glass rounded-2xl p-4 transition ${allDone ? 'border-emerald-500/40 bg-emerald-950/10' : ''}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-sm text-white ${allDone ? 'line-through text-slate-400' : ''}">${ex.name}</h3>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1"><i class="fa-solid fa-circle-info text-emerald-400 mr-1"></i>${ex.tip}</p>
+                        </div>
+                        <button onclick="removeExercise(${exIdx})" class="text-slate-500 hover:text-rose-400 p-1 text-xs" title="Remover exercício">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+
+                    <!-- Reps & Weight Controls -->
+                    <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-800/80">
+                        <div class="bg-slate-900/80 rounded-xl px-3 py-1.5 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Reps</span>
+                            <span class="text-xs font-bold text-slate-200">${ex.reps}</span>
+                        </div>
+                        <div class="bg-slate-900/80 rounded-xl px-2.5 py-1 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-400">Carga</span>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="changeWeight(${exIdx}, -1)" class="w-5 h-5 rounded bg-slate-800 text-slate-300 text-xs font-bold">-</button>
+                                <span class="text-xs font-bold text-emerald-400 min-w-[36px] text-center">${ex.weight}kg</span>
+                                <button onclick="changeWeight(${exIdx}, 1)" class="w-5 h-5 rounded bg-slate-800 text-slate-300 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Set Checkboxes -->
+                    <div class="mt-3 flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] text-slate-400 mr-1">Séries:</span>
+                        ${ex.completedSets.map((done, setIdx) => `
+                            <button onclick="toggleSet(${exIdx}, ${setIdx})" class="w-8 h-8 rounded-lg font-bold text-xs transition flex items-center justify-center ${done ? 'bg-emerald-500 text-slate-950 shadow-sm shadow-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700 hover:border-slate-500'}">
+                                ${done ? '<i class="fa-solid fa-check"></i>' : setIdx + 1}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function toggleSet(exIdx, setIdx) {
+            const ex = workouts[activeDayIndex].exercises[exIdx];
+            ex.completedSets[setIdx] = !ex.completedSets[setIdx];
+            saveState();
+            renderPlanilha();
+            if (ex.completedSets[setIdx]) {
+                startTimer(90);
+            }
+        }
+
+        function changeWeight(exIdx, delta) {
+            const ex = workouts[activeDayIndex].exercises[exIdx];
+            ex.weight = Math.max(0, ex.weight + delta);
+            saveState();
+            renderPlanilha();
+        }
+
+        function removeExercise(exIdx) {
+            workouts[activeDayIndex].exercises.splice(exIdx, 1);
+            saveState();
+            renderPlanilha();
+        }
+
+        function addNewDay() {
+            const nextLetter = String.fromCharCode(65 + workouts.length);
+            const name = prompt('Nome da nova ficha:', `Treino ${nextLetter}`);
+            if (!name) return;
+            const subtitle = prompt('Grupo muscular (ex: Braços e Core):', 'Treino Complementar');
+            workouts.push({
+                id: 'treino-' + Date.now(),
+                name: name.trim(),
+                subtitle: subtitle ? subtitle.trim() : '',
+                exercises: []
+            });
+            activeDayIndex = workouts.length - 1;
+            saveState();
+            renderPlanilha();
+        }
+
+        function editDayName() {
+            const day = workouts[activeDayIndex];
+            const newName = prompt('Editar nome da ficha:', day.name);
+            if (newName) day.name = newName.trim();
+            const newSub = prompt('Editar descrição dos músculos:', day.subtitle);
+            if (newSub !== null) day.subtitle = newSub.trim();
+            saveState();
+            renderPlanilha();
+        }
+
+        // Recommendations View
+        function renderRecommendations() {
+            const muscles = ['Todos', ...new Set(RECOMMENDATIONS.map(r => r.muscle))];
+            const filtersEl = document.getElementById('muscle-filters');
+            filtersEl.innerHTML = muscles.map(m => `
+                <button onclick="filterMuscle('${m}')" class="px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${selectedMuscle === m ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
+                    ${m}
+                </button>
+            `).join('');
+
+            const filtered = selectedMuscle === 'Todos'
+                ? RECOMMENDATIONS
+                : RECOMMENDATIONS.filter(r => r.muscle === selectedMuscle);
+
+            const currentDayName = workouts[activeDayIndex]?.name || 'Ficha Atual';
+            const listEl = document.getElementById('recommendations-list');
+            listEl.innerHTML = filtered.map((rec, idx) => `
+                <div class="card-glass rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">${rec.muscle}</span>
+                                <span class="text-[10px] text-slate-400">${rec.level}</span>
+                            </div>
+                            <h3 class="font-bold text-sm text-white mt-1.5">${rec.name}</h3>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-300 bg-slate-800 px-2.5 py-1 rounded-lg">${rec.sets}x ${rec.reps}</span>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed">${rec.tip}</p>
+                    <button onclick="addRecommended(${RECOMMENDATIONS.indexOf(rec)})" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 text-xs font-bold border border-slate-700 hover:border-emerald-500 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> Adicionar ao ${currentDayName}
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function filterMuscle(m) {
+            selectedMuscle = m;
+            renderRecommendations();
+        }
+
+        function addRecommended(recIndex) {
+            const rec = RECOMMENDATIONS[recIndex];
+            workouts[activeDayIndex].exercises.push({
+                id: Date.now(),
+                name: rec.name,
+                sets: rec.sets,
+                reps: rec.reps,
+                weight: rec.weight,
+                tip: rec.tip,
+                completedSets: Array(rec.sets).fill(false)
+            });
+            saveState();
+            switchView('planilha');
+        }
+
+        // Custom Modal
+        function openCustomModal() {
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+        function closeCustomModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+        function saveCustomExercise() {
+            const name = document.getElementById('custom-name').value.trim();
+            const sets = parseInt(document.getElementById('custom-sets').value) || 3;
+            const reps = document.getElementById('custom-reps').value.trim() || '10-12';
+            const weight = parseFloat(document.getElementById('custom-weight').value) || 0;
+            const tip = document.getElementById('custom-tip').value.trim() || 'Execução controlada e postura alinhada.';
+
+            if (!name) {
+                alert('Informe o nome do exercício.');
+                return;
+            }
+
+            workouts[activeDayIndex].exercises.push({
+                id: Date.now(),
+                name,
+                sets,
+                reps,
+                weight,
+                tip,
+                completedSets: Array(sets).fill(false)
+            });
+
+            document.getElementById('custom-name').value = '';
+            document.getElementById('custom-tip').value = '';
+            saveState();
+            closeCustomModal();
+            renderPlanilha();
+        }
+
+        function resetData() {
+            if (confirm('Deseja restaurar a planilha padrão e apagar as alterações?')) {
+                workouts = JSON.parse(JSON.stringify(DEFAULT_WORKOUTS));
+                activeDayIndex = 0;
+                saveState();
+                renderPlanilha();
+            }
+        }
+
+        // Rest Timer Logic
+        function updateTimerDisplay() {
+            const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+            const secs = String(timerSeconds % 60).padStart(2, '0');
+            document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        function startTimer(seconds) {
+            clearInterval(timerInterval);
+            timerSeconds = seconds;
+            isTimerRunning = true;
+            document.getElementById('timer-status').textContent = 'Descansando...';
+            document.getElementById('timer-toggle-btn').innerHTML = '<i class="fa-solid fa-pause"></i>';
+            updateTimerDisplay();
+
+            timerInterval = setInterval(() => {
+                if (timerSeconds > 0) {
+                    timerSeconds--;
+                    updateTimerDisplay();
+                } else {
+                    clearInterval(timerInterval);
+                    isTimerRunning = false;
+                    document.getElementById('timer-status').textContent = 'Tempo esgotado!';
+                    document.getElementById('timer-toggle-btn').innerHTML = '<i class="fa-solid fa-play"></i>';
+                    playBeep();
+                }
+            }, 1000);
+        }
+
+        function toggleTimer() {
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                document.getElementById('timer-status').textContent = 'Pausado';
+                document.getElementById('timer-toggle-btn').innerHTML = '<i class="fa-solid fa-play"></i>';
+            } else {
+                if (timerSeconds <= 0) timerSeconds = 90;
+                startTimer(timerSeconds);
+            }
+        }
+
+        function playBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+            } catch (e) {}
+        }
+
+        // Init
+        renderPlanilha();
+    </script>
+</body>
+</html>
